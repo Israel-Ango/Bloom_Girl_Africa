@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/supabase/server'
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
@@ -10,7 +13,19 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = await createAdminClient()
+    const supabase = await createClient()
+
+    // Only the certificate owner or an admin may open it
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ error: 'Please sign in' }, { status: 401 })
+    }
+    if (user.id !== studentId) {
+      const { data: viewer } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+      if (viewer?.role !== 'admin') {
+        return NextResponse.json({ error: 'Not allowed' }, { status: 403 })
+      }
+    }
 
     const [{ data: profile }, { data: certificate }] = await Promise.all([
       supabase.from('profiles').select('full_name, country').eq('id', studentId).single(),
@@ -31,7 +46,7 @@ export async function GET(request: NextRequest) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Bloom Girl Africa Certificate — ${profile.full_name}</title>
+  <title>Bloom Girl Africa Certificate — ${escapeHtml(profile.full_name ?? '')}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -73,7 +88,7 @@ export async function GET(request: NextRequest) {
     <p class="subtitle">Certificate of Completion</p>
     <p class="cert-type">Certificate of Achievement</p>
     <p class="presented">This is to certify that</p>
-    <h2 class="name">${profile.full_name}</h2>
+    <h2 class="name">${escapeHtml(profile.full_name ?? '')}</h2>
     <p class="description">
       has successfully completed the <strong>Bloom Girl Africa SDG Learning Program</strong>,
       demonstrating mastery of all <strong>17 United Nations Sustainable Development Goals</strong>
@@ -92,7 +107,7 @@ export async function GET(request: NextRequest) {
       <div class="footer-col">
         <div class="footer-line"></div>
         <p class="footer-label">Certificate ID</p>
-        <p class="footer-value">${certificate.certificate_number}</p>
+        <p class="footer-value">${escapeHtml(certificate.certificate_number)}</p>
       </div>
     </div>
     <p class="tagline">"Empowering Girls Through Knowledge, Leadership, and the SDGs."</p>

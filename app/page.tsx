@@ -301,6 +301,9 @@ export default function LandingPage() {
             <Link href="/signup" className="hover:opacity-100 transition-opacity">Sign Up</Link>
           </div>
         </div>
+        <p className="max-w-7xl mx-auto mt-6 text-center text-xs opacity-50">
+          &copy; 2026 Bloom Girl Africa. Created by Israel Ango. All rights reserved.
+        </p>
       </footer>
     </div>
   )
